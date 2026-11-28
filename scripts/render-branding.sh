@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Convertit le logo SVG de Far OS en PNG pour les ressources de démarrage (GRUB, Plymouth, icônes).
+# Convertit le logo SVG de Far OS en PNG et génère les ressources visuelles GRUB et Plymouth.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -60,18 +60,23 @@ for size in 64 128 256 512; do
     render_svg_png "${size}" "${LOGO_OUT}/faros-logo-${size}.png"
 done
 
-# Icône principale utilisée par le squelette Plymouth
+# Ressources Plymouth (logo centré + piste/barre de progression)
 cp -f "${LOGO_OUT}/faros-logo-128.png" "${PLYMOUTH_DIR}/logo.png"
 
-# Génère un fond uni maritime simple pour GRUB si ImageMagick est disponible
+IM_CMD=""
 if command -v magick >/dev/null 2>&1; then
-    magick -size 1920x1080 "xc:#0a121a" "${LOGO_OUT}/faros-logo-128.png" \
-        -gravity North -geometry +0+110 -composite "${GRUB_DIR}/background.png"
+    IM_CMD="magick"
 elif command -v convert >/dev/null 2>&1; then
-    convert -size 1920x1080 "xc:#0a121a" "${LOGO_OUT}/faros-logo-128.png" \
+    IM_CMD="convert"
+fi
+
+if [[ -n "${IM_CMD}" ]]; then
+    "${IM_CMD}" -size 1920x1080 "xc:#0a121a" "${LOGO_OUT}/faros-logo-128.png" \
         -gravity North -geometry +0+110 -composite "${GRUB_DIR}/background.png"
+    "${IM_CMD}" -size 260x6 "xc:#152433" "${PLYMOUTH_DIR}/bar_track.png"
+    "${IM_CMD}" -size 260x6 "xc:#f0b429" "${PLYMOUTH_DIR}/bar_fill.png"
 fi
 
 echo "Rendus PNG générés dans :"
-ls -lh "${LOGO_OUT}"/*.png "${PLYMOUTH_DIR}/logo.png"
+ls -lh "${LOGO_OUT}"/*.png "${PLYMOUTH_DIR}"/*.png
 [[ -f "${GRUB_DIR}/background.png" ]] && ls -lh "${GRUB_DIR}/background.png"

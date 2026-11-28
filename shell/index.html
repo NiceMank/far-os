@@ -2312,30 +2312,74 @@
   'use strict';
 
   /* =========================================================
-     0. CENTRAL USER & SIMULATED HARDWARE CONSTANTS
+     0. CENTRAL USER, REAL BRIDGE & SYSTEM CONSTANTS
      ========================================================= */
+  const BRIDGE_SYS = (typeof window.__FAR_SYSTEM_INFO__ === 'object' && window.__FAR_SYSTEM_INFO__) ? window.__FAR_SYSTEM_INFO__ : null;
+  const BRIDGE_TOKEN = (typeof window.__FAR_BRIDGE_TOKEN__ === 'string') ? window.__FAR_BRIDGE_TOKEN__ : '';
+
   const CURRENT_USER = {
-    username: 'farel',
-    displayName: 'Farel Ahidedji',
-    initials: 'FA',
+    username: (BRIDGE_SYS && BRIDGE_SYS.user) ? BRIDGE_SYS.user : 'farel',
+    displayName: (BRIDGE_SYS && BRIDGE_SYS.realSystem) ? (BRIDGE_SYS.user === 'far' ? 'Far OS Live' : BRIDGE_SYS.user) : 'Farel Ahidedji',
+    initials: (BRIDGE_SYS && BRIDGE_SYS.user) ? BRIDGE_SYS.user.slice(0, 2).toUpperCase() : 'FA',
     get home() { return `/home/${this.username}`; },
   };
 
   const SYSTEM_SPEC = {
+    realSystem: !!(BRIDGE_SYS && BRIDGE_SYS.realSystem),
     osName: 'Far OS',
     osVersion: '1.0',
     codename: 'Harmattan',
     base: 'Arch Linux',
-    hostname: 'faros',
-    kernel: '6.12.8-far-arch1-1',
-    arch: 'x86_64',
-    compositor: 'FarWM 1.0 (Wayland)',
+    hostname: (BRIDGE_SYS && BRIDGE_SYS.hostname) ? BRIDGE_SYS.hostname : 'faros',
+    kernel: (BRIDGE_SYS && BRIDGE_SYS.kernel) ? BRIDGE_SYS.kernel : '6.12.8-far-arch1-1',
+    arch: (BRIDGE_SYS && BRIDGE_SYS.arch) ? BRIDGE_SYS.arch : 'x86_64',
+    compositor: (BRIDGE_SYS && BRIDGE_SYS.realSystem) ? 'cage (Wayland)' : 'FarWM 1.0 (Wayland)',
     shell: 'FarTerm · zsh 5.9',
-    cpu: 'AMD Ryzen 7 PRO 7840U (8 cœurs / 16 threads)',
-    ram: '16,0 Go LPDDR5X-6400',
+    cpu: (BRIDGE_SYS && BRIDGE_SYS.cpu) ? `${BRIDGE_SYS.cpu} (${BRIDGE_SYS.cores || 1} vCPU)` : 'AMD Ryzen 7 PRO 7840U (8 cœurs / 16 threads)',
+    ram: (BRIDGE_SYS && BRIDGE_SYS.ram) ? BRIDGE_SYS.ram : '16,0 Go LPDDR5X-6400',
     ramUsed: '2,4 Go',
-    gpu: 'AMD Radeon 780M (Mesa 24.3)',
-    simulatedNote: 'Matériel simulé dans le navigateur — aucun accès direct au matériel hôte.',
+    gpu: (BRIDGE_SYS && BRIDGE_SYS.realSystem) ? `Wayland DRM (${BRIDGE_SYS.virt || 'matériel'})` : 'AMD Radeon 780M (Mesa 24.3)',
+    simulatedNote: (BRIDGE_SYS && BRIDGE_SYS.realSystem)
+      ? 'Système actif relié au pont système Rust (far-bridge).'
+      : 'Matériel simulé dans le navigateur — aucun accès direct au matériel hôte.',
+  };
+
+  const FarBridge = {
+    available: !!BRIDGE_TOKEN && !!(BRIDGE_SYS && BRIDGE_SYS.realSystem),
+    outputs: [],
+    hasBridgePassword: false,
+    async request(method, path, bodyObj) {
+      if (!this.available) return null;
+      const opts = {
+        method,
+        headers: {
+          'Authorization': `Bearer ${BRIDGE_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+      };
+      if (bodyObj !== undefined) opts.body = JSON.stringify(bodyObj);
+      const res = await fetch(path, opts);
+      return await res.json();
+    },
+    async refreshDisplayOutputs() {
+      try {
+        const data = await this.request('GET', '/api/display/outputs');
+        if (data && data.ok && Array.isArray(data.outputs)) {
+          this.outputs = data.outputs;
+          return this.outputs;
+        }
+      } catch (_) {}
+      return [];
+    },
+    async refreshLockStatus() {
+      try {
+        const data = await this.request('GET', '/api/session/lock-status');
+        if (data && data.ok) {
+          this.hasBridgePassword = !!data.hasPassword;
+          syncLockUI();
+        }
+      } catch (_) {}
+    },
   };
 
   function hashLockSecret(secret) {
@@ -2483,6 +2527,7 @@
     muted: false,
     brightness: 100,
     nightShift: false,
+    uiScale: 1,
     dnd: false,
     wifiEnabled: true,
     wifiNetwork: 'FarNet-5G',
@@ -4707,11 +4752,71 @@ Include = /etc/pacman.d/mirrorlist
     }
 
     function renderDisplaySound() {
+      const out = FarBridge.outputs[0] || null;
+      const presetModes = ['1024x768', '1280x800', '1440x900', '1600x900', '1920x1080'];
+      const modes = (out && Array.isArray(out.modes) && out.modes.length) ? out.modes : presetModes;
+      const currentRes = (out && out.current) ? out.current : `${window.innerWidth}x${window.innerHeight}`;
+      const isKiosk = FarBridge.available;
+      const isFullscreen = !!document.fullscreenElement || isKiosk;
+      const scales = [
+        { val: 0.85, label: '85 %' },
+        { val: 1, label: '100 %' },
+        { val: 1.25, label: '125 %' },
+        { val: 1.5, label: '150 %' },
+      ];
+
       paneEl.innerHTML = `
         <div class="set-header">
           <h2>Son et affichage</h2>
-          <p>Réglages audio PipeWire et luminosité matérielle simulée.</p>
+          <p>${FarBridge.available ? 'Réglages écran Wayland (wlr-randr) et audio PipeWire en direct.' : 'Réglages audio PipeWire et affichage de session.'}</p>
         </div>
+        <div class="set-group">
+          <div class="set-row">
+            <div class="set-row-info">
+              <div class="set-row-title">Résolution d'écran${out ? ` (${escapeHtml(out.name)})` : ''}</div>
+              <div class="set-row-desc">Actuelle : ${escapeHtml(currentRes)} · Fenêtre ${window.innerWidth} × ${window.innerHeight} px</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="set-res-select" style="height:29px;padding:0 10px;border-radius:6px;background:var(--bg-input);border:1px solid var(--border-strong);color:var(--text-primary);font-size:12px;">
+                ${modes.map((m) => `<option value="${escapeHtml(m)}" ${m === currentRes ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
+              </select>
+              <button class="os-btn primary" id="set-res-apply" style="height:29px;">Appliquer</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-row-info">
+              <div class="set-row-title">Mise à l'échelle / Zoom</div>
+              <div class="set-row-desc">Facteur d'échelle de l'interface (${Math.round((SETTINGS.uiScale || 1) * 100)} %)</div>
+            </div>
+            <div class="os-segmented">
+              ${scales.map((s) => `<button class="os-seg-btn ${Math.abs((SETTINGS.uiScale || 1) - s.val) < 0.03 ? 'active' : ''}" data-scale-set="${s.val}">${s.label}</button>`).join('')}
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-row-info">
+              <div class="set-row-title">Mode plein écran</div>
+              <div class="set-row-desc">${isKiosk ? 'Le compositeur cage affiche Far OS en plein écran natif.' : 'Bascule le shell en plein écran dans la fenêtre hôte.'}</div>
+            </div>
+            <button class="os-btn ${isFullscreen ? 'primary' : ''}" id="set-fullscreen-btn">${isKiosk ? 'Plein écran (cage)' : (document.fullscreenElement ? 'Quitter le plein écran' : 'Activer le plein écran')}</button>
+          </div>
+          <div class="set-row">
+            <div class="set-row-info">
+              <div class="set-row-title">Luminosité de l'écran (${SETTINGS.brightness} %)</div>
+              <div class="set-row-desc">Atténuation logicielle du compositeur</div>
+            </div>
+            <div style="width:190px;">
+              <input type="range" class="os-range" id="set-bright" min="35" max="100" value="${SETTINGS.brightness}">
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-row-info">
+              <div class="set-row-title">Filtre chaud (confort nocturne)</div>
+              <div class="set-row-desc">Réduit la composante bleue de l'affichage</div>
+            </div>
+            <button class="os-switch ${SETTINGS.nightShift ? 'on' : ''}" id="set-night"></button>
+          </div>
+        </div>
+
         <div class="set-group">
           <div class="set-row">
             <div class="set-row-info">
@@ -4731,31 +4836,84 @@ Include = /etc/pacman.d/mirrorlist
             <button class="os-switch ${SETTINGS.muted ? 'on' : ''}" id="set-mute"></button>
           </div>
         </div>
-
-        <div class="set-group">
-          <div class="set-row">
-            <div class="set-row-info">
-              <div class="set-row-title">Luminosité de l'écran (${SETTINGS.brightness} %)</div>
-              <div class="set-row-desc">Résolution actuelle : ${window.innerWidth} × ${window.innerHeight} px</div>
-            </div>
-            <div style="width:190px;">
-              <input type="range" class="os-range" id="set-bright" min="35" max="100" value="${SETTINGS.brightness}">
-            </div>
-          </div>
-          <div class="set-row">
-            <div class="set-row-info">
-              <div class="set-row-title">Filtre chaud (confort nocturne)</div>
-              <div class="set-row-desc">Réduit la composante bleue de l'affichage</div>
-            </div>
-            <button class="os-switch ${SETTINGS.nightShift ? 'on' : ''}" id="set-night"></button>
-          </div>
-        </div>
       `;
-      paneEl.querySelector('#set-vol').oninput = (e) => updateSetting({ volume: +e.target.value, muted: +e.target.value === 0 });
+
+      paneEl.querySelector('#set-res-apply').onclick = async () => {
+        const chosen = paneEl.querySelector('#set-res-select').value;
+        if (FarBridge.available) {
+          if (!out || !out.name) {
+            await FarBridge.refreshDisplayOutputs();
+          }
+          const targetOut = (FarBridge.outputs[0] && FarBridge.outputs[0].name) || 'Virtual-1';
+          try {
+            const resp = await FarBridge.request('POST', '/api/display/mode', { output: targetOut, mode: chosen });
+            if (resp && resp.ok) {
+              await FarBridge.refreshDisplayOutputs();
+              renderDisplaySound();
+              showToast(`Résolution appliquée : ${chosen}`);
+            } else {
+              showToast((resp && resp.error) || 'Mode vidéo refusé par la sortie');
+            }
+          } catch (_) {
+            showToast('Impossible de joindre far-bridge');
+          }
+        } else {
+          showToast(`Résolution ${chosen} enregistrée (requiert la session Wayland Far OS)`);
+        }
+      };
+
+      paneEl.querySelectorAll('[data-scale-set]').forEach((b) => {
+        b.onclick = async () => {
+          const scale = parseFloat(b.dataset.scaleSet);
+          updateSetting({ uiScale: scale });
+          if (FarBridge.available) {
+            const targetOut = (FarBridge.outputs[0] && FarBridge.outputs[0].name) || 'Virtual-1';
+            try {
+              await FarBridge.request('POST', '/api/display/mode', { output: targetOut, scale });
+              showToast(`Échelle Wayland appliquée : ${Math.round(scale * 100)} %`);
+            } catch (_) {}
+          } else {
+            showToast(`Échelle de l'interface : ${Math.round(scale * 100)} %`);
+          }
+        };
+      });
+
+      paneEl.querySelector('#set-fullscreen-btn').onclick = async () => {
+        if (isKiosk) {
+          showToast('Le compositeur cage exécute déjà Far OS en plein écran');
+          return;
+        }
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+          } else {
+            await document.exitFullscreen();
+          }
+          setTimeout(() => renderDisplaySound(), 120);
+        } catch (_) {
+          showToast('Plein écran bloqué par le navigateur hôte');
+        }
+      };
+
+      paneEl.querySelector('#set-vol').oninput = (e) => {
+        const vol = +e.target.value;
+        updateSetting({ volume: vol, muted: vol === 0 });
+        if (FarBridge.available) FarBridge.request('POST', '/api/audio/volume', { volume: vol, muted: vol === 0 }).catch(() => {});
+      };
       paneEl.querySelector('#set-test-snd').onclick = () => { playSystemChime(); showToast('Signal audio de test émis'); };
-      paneEl.querySelector('#set-mute').onclick = () => updateSetting({ muted: !SETTINGS.muted });
+      paneEl.querySelector('#set-mute').onclick = () => {
+        const nextMuted = !SETTINGS.muted;
+        updateSetting({ muted: nextMuted });
+        if (FarBridge.available) FarBridge.request('POST', '/api/audio/volume', { muted: nextMuted }).catch(() => {});
+      };
       paneEl.querySelector('#set-bright').oninput = (e) => updateSetting({ brightness: +e.target.value });
       paneEl.querySelector('#set-night').onclick = () => updateSetting({ nightShift: !SETTINGS.nightShift });
+
+      if (FarBridge.available && !FarBridge.outputs.length) {
+        FarBridge.refreshDisplayOutputs().then((outs) => {
+          if (outs.length && activeTab === 'display') renderDisplaySound();
+        });
+      }
     }
 
     function renderNetwork() {
@@ -4930,11 +5088,11 @@ Include = /etc/pacman.d/mirrorlist
     }
 
     function renderSessionSecurity() {
-      const hasPass = !!SETTINGS.lockPasswordHash;
+      const hasPass = FarBridge.available ? FarBridge.hasBridgePassword : !!SETTINGS.lockPasswordHash;
       paneEl.innerHTML = `
         <div class="set-header">
           <h2>Session et sécurité</h2>
-          <p>Compte actif et verrouillage de cette session locale simulée.</p>
+          <p>${FarBridge.available ? 'Compte actif et verrouillage de session géré par far-bridge.' : 'Compte actif et verrouillage de cette session locale simulée.'}</p>
         </div>
         <div class="set-group">
           <div class="set-row">
@@ -4947,7 +5105,7 @@ Include = /etc/pacman.d/mirrorlist
           <div class="set-row">
             <div class="set-row-info">
               <div class="set-row-title">Mot de passe de verrouillage</div>
-              <div class="set-row-desc">${hasPass ? 'Un mot de passe local est actif pour déverrouiller la session.' : 'Aucun mot de passe défini (déverrouillage direct sur cette session simulée).'}</div>
+              <div class="set-row-desc">${hasPass ? 'Un mot de passe est actif pour déverrouiller cette session.' : 'Aucun mot de passe défini (session live de démonstration sans mot de passe).'}</div>
             </div>
             <span class="wifi-status" style="color:${hasPass ? 'var(--success)' : 'var(--text-muted)'};">${hasPass ? 'Protégé' : 'Sans mot de passe'}</span>
           </div>
@@ -4956,7 +5114,7 @@ Include = /etc/pacman.d/mirrorlist
           <div class="set-row">
             <div class="set-row-info">
               <div class="set-row-title">${hasPass ? 'Modifier le mot de passe' : 'Définir un mot de passe'}</div>
-              <div class="set-row-desc">Stocké localement sous forme d'empreinte (session simulée dans le navigateur)</div>
+              <div class="set-row-desc">${FarBridge.available ? 'Vérifié côté service Rust far-bridge (empreinte salée en session)' : 'Stocké localement sous forme d\'empreinte (session simulée dans le navigateur)'}</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
               <input type="password" id="set-lock-pw-input" placeholder="Nouveau mot de passe" autocomplete="new-password" style="width:165px;height:29px;padding:0 10px;border-radius:6px;background:var(--bg-input);border:1px solid var(--border-strong);font-size:12px;">
@@ -4973,10 +5131,22 @@ Include = /etc/pacman.d/mirrorlist
           </div>
         </div>
       `;
-      paneEl.querySelector('#set-lock-pw-save').onclick = () => {
+      paneEl.querySelector('#set-lock-pw-save').onclick = async () => {
         const val = paneEl.querySelector('#set-lock-pw-input').value;
         if (!val.trim()) {
           showToast('Saisissez un mot de passe non vide (ou cliquez sur Retirer)');
+          return;
+        }
+        if (FarBridge.available) {
+          const resp = await FarBridge.request('POST', '/api/session/set-password', { password: val });
+          if (resp && resp.ok) {
+            FarBridge.hasBridgePassword = !!resp.hasPassword;
+            syncLockUI();
+            renderSessionSecurity();
+            showToast('Mot de passe de session enregistré');
+          } else {
+            showToast((resp && resp.error) || 'Mot de passe refusé');
+          }
           return;
         }
         updateSetting({ lockPasswordHash: hashLockSecret(val) });
@@ -4984,7 +5154,15 @@ Include = /etc/pacman.d/mirrorlist
       };
       const clr = paneEl.querySelector('#set-lock-pw-clear');
       if (clr) {
-        clr.onclick = () => {
+        clr.onclick = async () => {
+          if (FarBridge.available) {
+            await FarBridge.request('POST', '/api/session/set-password', { password: '' });
+            FarBridge.hasBridgePassword = false;
+            syncLockUI();
+            renderSessionSecurity();
+            showToast('Mot de passe retiré');
+            return;
+          }
           updateSetting({ lockPasswordHash: '' });
           showToast('Mot de passe retiré');
         };
@@ -4994,10 +5172,13 @@ Include = /etc/pacman.d/mirrorlist
 
     function renderAbout() {
       const st = VFS.stats();
+      const hwTag = SYSTEM_SPEC.realSystem ? '' : ' (simulé)';
+      const hwTagF = SYSTEM_SPEC.realSystem ? '' : ' (simulée)';
+      const hwTagP = SYSTEM_SPEC.realSystem ? '' : ' (simulés)';
       paneEl.innerHTML = `
         <div class="set-header">
           <h2>À propos de Far OS</h2>
-          <p>Informations système et configuration matérielle simulée.</p>
+          <p>${SYSTEM_SPEC.realSystem ? 'Informations système et matériel détecté sur cette session.' : 'Informations système et configuration matérielle simulée.'}</p>
         </div>
         <div class="about-hero">
           <svg width="46" height="46" viewBox="0 0 24 24" fill="none">
@@ -5016,9 +5197,9 @@ Include = /etc/pacman.d/mirrorlist
           <div class="about-specs">
             <div class="k">Noyau</div><div class="v">Linux ${escapeHtml(SYSTEM_SPEC.kernel)}</div>
             <div class="k">Architecture</div><div class="v">${escapeHtml(SYSTEM_SPEC.arch)} · Wayland natif</div>
-            <div class="k">Processeur (simulé)</div><div class="v">${escapeHtml(SYSTEM_SPEC.cpu)}</div>
-            <div class="k">Mémoire vive (simulée)</div><div class="v">${escapeHtml(SYSTEM_SPEC.ram)}</div>
-            <div class="k">Graphiques (simulés)</div><div class="v">${escapeHtml(SYSTEM_SPEC.gpu)}</div>
+            <div class="k">Processeur${hwTag}</div><div class="v">${escapeHtml(SYSTEM_SPEC.cpu)}</div>
+            <div class="k">Mémoire vive${hwTagF}</div><div class="v">${escapeHtml(SYSTEM_SPEC.ram)}</div>
+            <div class="k">Graphiques${hwTagP}</div><div class="v">${escapeHtml(SYSTEM_SPEC.gpu)}</div>
             <div class="k">Stockage VFS</div><div class="v">${st.files} fichiers · ${st.dirs} dossiers (${st.bytes} octets persistés)</div>
           </div>
         </div>
@@ -5687,7 +5868,9 @@ Include = /etc/pacman.d/mirrorlist
   });
 
   document.getElementById('cc-wifi-btn').addEventListener('click', () => {
-    updateSetting({ wifiEnabled: !SETTINGS.wifiEnabled });
+    const nextWifi = !SETTINGS.wifiEnabled;
+    updateSetting({ wifiEnabled: nextWifi });
+    if (FarBridge.available) FarBridge.request('POST', '/api/network/wifi', { enabled: nextWifi }).catch(() => {});
   });
   document.getElementById('cc-theme-btn').addEventListener('click', () => {
     updateSetting({ theme: SETTINGS.theme === 'dark' ? 'light' : 'dark' });
@@ -5702,11 +5885,15 @@ Include = /etc/pacman.d/mirrorlist
     updateSetting({ brightness: +e.target.value });
   });
   document.getElementById('cc-vol-range').addEventListener('input', (e) => {
-    updateSetting({ volume: +e.target.value, muted: +e.target.value === 0 });
+    const vol = +e.target.value;
+    updateSetting({ volume: vol, muted: vol === 0 });
+    if (FarBridge.available) FarBridge.request('POST', '/api/audio/volume', { volume: vol, muted: vol === 0 }).catch(() => {});
   });
   document.getElementById('cc-vol-range').addEventListener('change', playSystemChime);
   document.getElementById('cc-mute-btn').addEventListener('click', () => {
-    updateSetting({ muted: !SETTINGS.muted });
+    const nextMuted = !SETTINGS.muted;
+    updateSetting({ muted: nextMuted });
+    if (FarBridge.available) FarBridge.request('POST', '/api/audio/volume', { muted: nextMuted }).catch(() => {});
   });
   document.getElementById('cc-open-settings').addEventListener('click', () => {
     closeControlCenter();
@@ -5839,6 +6026,12 @@ Include = /etc/pacman.d/mirrorlist
   function syncLockUI() {
     document.getElementById('lock-avatar').textContent = CURRENT_USER.initials;
     document.getElementById('lock-user').textContent = CURRENT_USER.displayName;
+    if (FarBridge.available) {
+      document.getElementById('lock-hint').textContent = FarBridge.hasBridgePassword
+        ? 'Session Far OS protégée · Saisissez votre mot de passe'
+        : 'Session live sans mot de passe · Appuyez sur Entrée pour déverrouiller';
+      return;
+    }
     const hasPass = !!SETTINGS.lockPasswordHash;
     document.getElementById('lock-hint').textContent = hasPass
       ? 'Session locale simulée · Saisissez votre mot de passe'
@@ -5858,10 +6051,23 @@ Include = /etc/pacman.d/mirrorlist
     setTimeout(() => pass.focus(), 40);
   }
 
-  document.getElementById('lock-form').addEventListener('submit', (e) => {
+  document.getElementById('lock-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const passEl = document.getElementById('lock-pass');
     const errEl = document.getElementById('lock-error');
+    if (FarBridge.available) {
+      try {
+        const resp = await FarBridge.request('POST', '/api/session/verify-password', { password: passEl.value });
+        if (!resp || !resp.valid) {
+          errEl.textContent = 'Mot de passe incorrect';
+          passEl.select();
+          return;
+        }
+      } catch (_) {}
+      errEl.textContent = '';
+      document.getElementById('lock-screen').classList.remove('visible');
+      return;
+    }
     if (SETTINGS.lockPasswordHash && hashLockSecret(passEl.value) !== SETTINGS.lockPasswordHash) {
       errEl.textContent = 'Mot de passe incorrect';
       passEl.select();
@@ -5883,8 +6089,19 @@ Include = /etc/pacman.d/mirrorlist
     const fill = document.getElementById('boot-bar-fill');
     const log = document.getElementById('boot-log');
     boot.classList.add('visible');
-    fill.style.width = '0%';
-    log.textContent = 'Arrêt des services de session…';
+    fill.style.width = '35%';
+    log.textContent = FarBridge.available
+      ? 'Redémarrage du système Far OS en cours…'
+      : 'Arrêt des services de session…';
+
+    if (FarBridge.available) {
+      fill.style.width = '78%';
+      FarBridge.request('POST', '/api/power/reboot').catch(() => {
+        boot.classList.remove('visible');
+        showToast('Échec du redémarrage système');
+      });
+      return;
+    }
 
     const steps = [
       [320, '24%', `[ OK ] Chargement du noyau Linux ${SYSTEM_SPEC.kernel}`],
@@ -5904,9 +6121,21 @@ Include = /etc/pacman.d/mirrorlist
   function shutdownSystem() {
     closeMenus();
     closeControlCenter();
+    closeCalendar();
     toggleLauncher(false);
     document.getElementById('lock-screen').classList.remove('visible');
-    document.getElementById('shutdown-screen').classList.add('visible');
+    const screen = document.getElementById('shutdown-screen');
+    screen.classList.add('visible');
+    if (FarBridge.available) {
+      const btn = document.getElementById('power-on-btn');
+      const lbl = screen.querySelector('span');
+      if (btn) btn.style.display = 'none';
+      if (lbl) lbl.textContent = 'Extinction du système Far OS en cours…';
+      FarBridge.request('POST', '/api/power/poweroff').catch(() => {
+        screen.classList.remove('visible');
+        showToast("Échec de l'extinction système");
+      });
+    }
   }
 
   document.getElementById('lock-restart').addEventListener('click', restartSystem);
@@ -6119,19 +6348,20 @@ Include = /etc/pacman.d/mirrorlist
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // Initialize Desktop
+  // Initialize Desktop directly (clean desktop on startup)
   applySettingsToDOM();
   renderDesktopItems();
   renderDock();
   setInterval(updateClock, 1000);
 
-  // Open an immediately welcoming, clean initial workspace (Terminal + File Manager)
-  const vw = window.innerWidth;
-  if (vw >= 1024) {
-    WM.open('files', { x: 64, y: 58, w: 660, h: 440, path: `${CURRENT_USER.home}/Projets` });
-    WM.open('terminal', { x: Math.min(vw - 640, 560), y: 148, w: 610, h: 390, cwd: CURRENT_USER.home });
-  } else {
-    WM.open('terminal', { x: 24, y: 36, w: Math.max(360, vw - 48), h: 360, cwd: CURRENT_USER.home });
+  if (FarBridge.available) {
+    FarBridge.refreshDisplayOutputs();
+    FarBridge.refreshLockStatus();
+    FarBridge.request('GET', '/api/audio/status').then((a) => {
+      if (a && a.ok && typeof a.volume === 'number') {
+        updateSetting({ volume: a.volume, muted: !!a.muted });
+      }
+    }).catch(() => {});
   }
 })();
 </script>

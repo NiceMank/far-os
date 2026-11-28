@@ -1,0 +1,9 @@
+[package]
+name = "far-bridge"
+version = "0.1.0"
+edition = "2021"
+description = "Pont système local en Rust pour Far OS (alimentation, affichage Wayland, audio, réseau, infos système)"
+
+[[bin]]
+name = "far-bridge"
+path = "src/main.rs"

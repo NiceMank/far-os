@@ -27,12 +27,16 @@ syslinux
 wireless-regdb
 xdg-utils
 
-# --- Session graphique Wayland en mode kiosque ---
+# --- Démarrage graphique et session Wayland en mode kiosque ---
+# Écran de démarrage graphique (splash)
+plymouth
 # Compositeur Wayland kiosque minimaliste (wlroots)
 cage
+# Outil de configuration des écrans et résolutions Wayland
+wlr-randr
 # Moteur de rendu web plein écran sous Wayland (--ozone-platform=wayland --kiosk)
 chromium
-# Gestionnaire de privilèges D-Bus (requis par NetworkManager / logind / futures intégrations)
+# Gestionnaire de privilèges D-Bus (requis par NetworkManager / logind / far-bridge)
 polkit
 
 # --- Pilotes graphiques ---

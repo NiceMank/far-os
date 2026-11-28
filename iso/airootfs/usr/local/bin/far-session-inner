@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Exécuté à l'intérieur du compositeur cage (hérite de WAYLAND_DISPLAY).
+# Démarre far-bridge en arrière-plan puis Chromium plein écran sans zoom forcé.
+
+FAR_SHELL_DIR="${FAR_SHELL_DIR:-/usr/share/far-shell}"
+FAR_SHELL_URL="${FAR_SHELL_URL:-file:///usr/share/far-shell/index.html}"
+FAR_BROWSER="${FAR_BROWSER:-chromium}"
+FAR_BRIDGE_BIN="${FAR_BRIDGE_BIN:-/usr/local/bin/far-bridge}"
+FAR_BRIDGE_BIND="${FAR_BRIDGE_BIND:-127.0.0.1:47890}"
+FAR_INITIAL_MODE="${FAR_INITIAL_MODE:-1440x900}"
+FAR_DATA_DIR="${FAR_DATA_DIR:-${HOME}/.local/share/far-shell-browser}"
+
+if [[ -r /etc/far-session.conf ]]; then
+    # shellcheck source=/dev/null
+    source /etc/far-session.conf
+fi
+if [[ -r "${HOME}/.config/far-session.conf" ]]; then
+    # shellcheck source=/dev/null
+    source "${HOME}/.config/far-session.conf"
+fi
+
+mkdir -p "${FAR_DATA_DIR}"
+
+# Applique une résolution confortable par défaut (ex. 1440x900) si la sortie la propose
+if command -v wlr-randr >/dev/null 2>&1 && [[ -n "${FAR_INITIAL_MODE:-}" ]]; then
+    OUT_NAME="$(wlr-randr 2>/dev/null | awk '/^[^[:space:]]/ {print $1; exit}' || true)"
+    if [[ -n "${OUT_NAME}" ]] && wlr-randr 2>/dev/null | grep -q "${FAR_INITIAL_MODE}"; then
+        wlr-randr --output "${OUT_NAME}" --mode "${FAR_INITIAL_MODE}" --scale 1 >/dev/null 2>&1 || true
+    fi
+fi
+
+BRIDGE_PID=""
+cleanup() {
+    if [[ -n "${BRIDGE_PID}" ]]; then
+        kill "${BRIDGE_PID}" >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
+
+TARGET_URL="${FAR_SHELL_URL}"
+if [[ -x "${FAR_BRIDGE_BIN}" ]]; then
+    if [[ -r /proc/sys/kernel/random/uuid ]]; then
+        FAR_BRIDGE_TOKEN="$(tr -d '-' < /proc/sys/kernel/random/uuid)"
+    else
+        FAR_BRIDGE_TOKEN="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    fi
+    export FAR_BRIDGE_TOKEN FAR_BRIDGE_BIND FAR_SHELL_DIR
+    "${FAR_BRIDGE_BIN}" >/tmp/far-bridge.log 2>&1 &
+    BRIDGE_PID=$!
+
+    BRIDGE_HOST="${FAR_BRIDGE_BIND%%:*}"
+    BRIDGE_PORT="${FAR_BRIDGE_BIND##*:}"
+    for _ in $(seq 1 30); do
+        if exec 3<>"/dev/tcp/${BRIDGE_HOST}/${BRIDGE_PORT}" 2>/dev/null; then
+            exec 3>&-
+            TARGET_URL="http://${FAR_BRIDGE_BIND}/"
+            break
+        fi
+        sleep 0.1
+    done
+fi
+
+if [[ -n "${FAR_LAUNCHER_EXEC:-}" ]]; then
+    exec "${FAR_LAUNCHER_EXEC}" "${TARGET_URL}"
+fi
+
+exec "${FAR_BROWSER}" \
+    --ozone-platform=wayland \
+    --kiosk \
+    --start-fullscreen \
+    --force-device-scale-factor=1 \
+    --no-first-run \
+    --no-default-browser-check \
+    --disable-session-crashed-bubble \
+    --disable-infobars \
+    --disable-features=TranslateUI \
+    --user-data-dir="${FAR_DATA_DIR}" \
+    "${TARGET_URL}"

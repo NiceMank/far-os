@@ -2,13 +2,10 @@
 set -euo pipefail
 
 # Point d'entrée de la session graphique Far OS.
-# Charge une configuration système puis utilisateur si présentes afin de faciliter
-# le remplacement ultérieur du lanceur ou du moteur d'affichage.
+# Lance le compositeur Wayland cage autour de far-session-inner afin que
+# far-bridge et Chromium partagent le même WAYLAND_DISPLAY.
 
-FAR_SHELL_URL="${FAR_SHELL_URL:-file:///usr/share/far-shell/index.html}"
 FAR_COMPOSITOR="${FAR_COMPOSITOR:-cage}"
-FAR_BROWSER="${FAR_BROWSER:-chromium}"
-FAR_DATA_DIR="${FAR_DATA_DIR:-${HOME}/.local/share/far-shell-browser}"
 
 if [[ -r /etc/far-session.conf ]]; then
     # shellcheck source=/dev/null
@@ -25,26 +22,11 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export MOZ_ENABLE_WAYLAND=1
 export OZONE_PLATFORM=wayland
 
-# Sous QEMU sans curseur matériel DRM fonctionnel, le curseur logiciel peut être activé
-# via WLR_NO_HARDWARE_CURSORS=1 dans /etc/far-session.conf si nécessaire.
 if [[ -z "${WLR_NO_HARDWARE_CURSORS:-}" ]] && systemd-detect-virt -q 2>/dev/null; then
     export WLR_NO_HARDWARE_CURSORS=1
 fi
 
-mkdir -p "${XDG_RUNTIME_DIR}" "${FAR_DATA_DIR}"
+mkdir -p "${XDG_RUNTIME_DIR}"
 chmod 700 "${XDG_RUNTIME_DIR}"
 
-if [[ -n "${FAR_LAUNCHER_EXEC:-}" ]]; then
-    exec "${FAR_COMPOSITOR}" -s -- "${FAR_LAUNCHER_EXEC}" "${FAR_SHELL_URL}"
-fi
-
-exec "${FAR_COMPOSITOR}" -s -- "${FAR_BROWSER}" \
-    --ozone-platform=wayland \
-    --kiosk \
-    --no-first-run \
-    --no-default-browser-check \
-    --disable-session-crashed-bubble \
-    --disable-infobars \
-    --disable-features=TranslateUI \
-    --user-data-dir="${FAR_DATA_DIR}" \
-    "${FAR_SHELL_URL}"
+exec "${FAR_COMPOSITOR}" -s -- /usr/local/bin/far-session-inner

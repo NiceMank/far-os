@@ -8,6 +8,8 @@ on:
     paths:
       - 'iso/**'
       - 'shell/**'
+      - 'bridge/**'
+      - 'branding/plymouth-theme/**'
       - 'scripts/build-iso.sh'
       - '.github/workflows/build-iso.yml'
 

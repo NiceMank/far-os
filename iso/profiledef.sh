@@ -24,4 +24,6 @@ file_permissions=(
   ["/home/far/.config/chromium-flags.conf"]="1000:1000:644"
   ["/etc/sudoers.d/far-live"]="0:0:440"
   ["/usr/local/bin/far-session"]="0:0:755"
+  ["/usr/local/bin/far-session-inner"]="0:0:755"
+  ["/usr/local/bin/far-bridge"]="0:0:755"
 )

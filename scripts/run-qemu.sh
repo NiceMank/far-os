@@ -9,7 +9,9 @@ OUT_DIR="${FAR_OUT_DIR:-${ROOT_DIR}/out}"
 
 RAM_MB="${FAR_QEMU_RAM:-2048}"
 CPUS="${FAR_QEMU_CPUS:-2}"
-DISPLAY_BACKEND="${FAR_QEMU_DISPLAY:-gtk}"
+XRES="${FAR_QEMU_XRES:-1440}"
+YRES="${FAR_QEMU_YRES:-900}"
+DISPLAY_BACKEND="${FAR_QEMU_DISPLAY:-gtk,zoom-to-fit=off}"
 
 if ! command -v qemu-system-x86_64 >/dev/null 2>&1; then
     echo "Erreur : qemu-system-x86_64 introuvable dans PATH." >&2
@@ -75,7 +77,7 @@ QEMU_ARGS=(
     -smp "${CPUS}"
     -boot "order=d"
     -cdrom "${ISO_PATH}"
-    -device "virtio-vga"
+    -device "virtio-vga,xres=${XRES},yres=${YRES}"
     -device "qemu-xhci"
     -device "usb-tablet"
     -nic "user,model=virtio-net-pci"
