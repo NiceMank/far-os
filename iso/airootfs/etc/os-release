@@ -1,0 +1,12 @@
+NAME="Far OS"
+PRETTY_NAME="Far OS 1.0 (Harmattan)"
+ID=faros
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;240;180;41"
+HOME_URL="https://faros.local"
+DOCUMENTATION_URL="https://faros.local/docs"
+SUPPORT_URL="https://faros.local/support"
+BUG_REPORT_URL="https://faros.local/issues"
+PRIVACY_POLICY_URL="https://faros.local/privacy"
+LOGO=faros-logo

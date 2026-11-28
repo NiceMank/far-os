@@ -1,0 +1,32 @@
+// Script Plymouth minimaliste pour Far OS 1.0 (Harmattan)
+// Fond sombre #0a121a, logo centré, barre de progression simple #f0b429
+
+Window.SetBackgroundTopColor(0.039, 0.071, 0.102);
+Window.SetBackgroundBottomColor(0.024, 0.051, 0.078);
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.x = Window.GetWidth() / 2 - logo.image.GetWidth() / 2;
+logo.y = Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - 24;
+logo.sprite.SetPosition(logo.x, logo.y, 10);
+
+bar_width = 240;
+bar_height = 4;
+bar_x = Window.GetWidth() / 2 - bar_width / 2;
+bar_y = logo.y + logo.image.GetHeight() + 36;
+
+track_img = Image.Text("", 1, 1, 1);
+bg_pixbuf = Image("logo.png");
+
+// Dessine la piste et la barre de progression via des rectangles simples
+fun set_rect_color(w, h, r, g, b, a) {
+    // Squelette : Plymouth utilise des images PNG ou Image.Crop sur un pixel coloré.
+    // À l'intégration finale, ajouter bar_track.png (gris) et bar_fill.png (#f0b429).
+    return NULL;
+}
+
+progress_val = 0.0;
+fun progress_callback(duration, progress) {
+    progress_val = progress;
+}
+Plymouth.SetBootProgressFunction(progress_callback);

@@ -1,0 +1,62 @@
+# Liste de paquets x86_64 pour Far OS (dérivée du profil officiel archiso releng)
+# Chaque paquet ajouté hors socle releng est commenté.
+
+# --- Socle releng essentiel (système, noyau, démarrage, outils de base) ---
+amd-ucode
+arch-install-scripts
+base
+dosfstools
+e2fsprogs
+edk2-shell
+efibootmgr
+gptfdisk
+grub
+intel-ucode
+less
+linux
+linux-firmware
+mkinitcpio
+mkinitcpio-archiso
+mkinitcpio-nfs-utils
+mtools
+nano
+qemu-guest-agent
+squashfs-tools
+sudo
+syslinux
+wireless-regdb
+xdg-utils
+
+# --- Session graphique Wayland en mode kiosque ---
+# Compositeur Wayland kiosque minimaliste (wlroots)
+cage
+# Moteur de rendu web plein écran sous Wayland (--ozone-platform=wayland --kiosk)
+chromium
+# Gestionnaire de privilèges D-Bus (requis par NetworkManager / logind / futures intégrations)
+polkit
+
+# --- Pilotes graphiques ---
+# Pile OpenGL/DRM Mesa (virtio-gpu QEMU, Intel, AMD)
+mesa
+# Décommenter selon la cible matérielle Vulkan souhaitée :
+# vulkan-intel
+# vulkan-radeon
+
+# --- Réseau ---
+# Gestionnaire réseau unifié (Ethernet et Wi-Fi)
+networkmanager
+
+# --- Audio / multimédia ---
+# Serveur audio/vidéo PipeWire, compatibilité ALSA/PulseAudio et gestionnaire de session
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+
+# --- Polices de caractères (alignées sur --font-sans et --font-mono du shell) ---
+# Police monospace utilisée dans le Terminal et les blocs code
+ttf-jetbrains-mono
+# Couverture typographique Unicode générale et repli sans-serif
+noto-fonts
+ttf-liberation
+noto-fonts-emoji

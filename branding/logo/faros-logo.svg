@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Far OS Lighthouse Logo">
+  <defs>
+    <linearGradient id="seaBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f1b26"/>
+      <stop offset="100%" stop-color="#060d14"/>
+    </linearGradient>
+    <linearGradient id="beamL" x1="1" y1="0.5" x2="0" y2="0.45">
+      <stop offset="0%" stop-color="#f0b429" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#f0b429" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamR" x1="0" y1="0.5" x2="1" y2="0.45">
+      <stop offset="0%" stop-color="#f0b429" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#f0b429" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#seaBg)" stroke="#a8c8e4" stroke-opacity="0.22" stroke-width="3"/>
+
+  <!-- Faisceaux lumineux du phare -->
+  <polygon points="128,84 22,52 22,116" fill="url(#beamL)"/>
+  <polygon points="128,84 234,52 234,116" fill="url(#beamR)"/>
+
+  <!-- Coupole et lanterne -->
+  <path d="M114 70 C114 58 142 58 142 70 Z" fill="#8ea5ba"/>
+  <rect x="116" y="70" width="24" height="22" rx="4" fill="#f0b429"/>
+  <circle cx="128" cy="81" r="7" fill="#fff4cf"/>
+
+  <!-- Galerie et fût du phare -->
+  <rect x="110" y="92" width="36" height="6" rx="3" fill="#e6eef5"/>
+  <polygon points="116,98 140,98 150,192 106,192" fill="#e6eef5"/>
+  <polygon points="112,130 144,130 146,154 110,154" fill="#152433"/>
+  <rect x="96" y="192" width="64" height="10" rx="5" fill="#8ea5ba"/>
+
+  <!-- Houle maritime -->
+  <path d="M40 212 Q84 202 128 212 T216 212" fill="none" stroke="#2dd4bf" stroke-width="5" stroke-linecap="round" stroke-opacity="0.85"/>
+</svg>

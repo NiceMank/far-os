@@ -1,0 +1,39 @@
+name: Build Far OS ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'iso/**'
+      - 'shell/**'
+      - 'scripts/build-iso.sh'
+      - '.github/workflows/build-iso.yml'
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Les runners standard GitHub ubuntu-latest disposent d'un espace libre limité (~14 Go).
+      # Libère les SDK préinstallés inutilisés pour éviter une saturation pendant mkarchiso/squashfs.
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Build Far OS ISO in Arch Linux container
+        run: |
+          chmod +x scripts/build-iso.sh
+          ./scripts/build-iso.sh
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: faros-iso
+          path: out/faros-*.iso
+          if-no-files-found: error
+          retention-days: 14

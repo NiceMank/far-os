@@ -1,0 +1,17 @@
+# remove from airootfs!
+# Repris du profil releng d'archiso (FS#49347) : retire les hooks de construction de l'ISO.
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Nettoyage des hooks pacman propres à la construction de l'ISO...
+When = PostTransaction
+Depends = sh
+Depends = coreutils
+Depends = grep
+Exec = /bin/sh -c "rm -- $(grep -Frl 'remove from airootfs' /etc/pacman.d/hooks/)"

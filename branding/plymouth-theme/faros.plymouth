@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Far OS Harmattan
+Description=Écran de démarrage minimaliste Far OS (logo centré et barre de progression)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/faros
+ScriptFile=/usr/share/plymouth/themes/faros/faros.script

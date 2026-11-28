@@ -1,0 +1,4 @@
+# Répertoires générés lors de la construction de l'ISO
+work/
+out/
+*.iso

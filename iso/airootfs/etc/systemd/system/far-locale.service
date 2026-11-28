@@ -1,0 +1,14 @@
+[Unit]
+Description=Génère la locale fr_FR.UTF-8 pour la session live Far OS
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=systemd-user-sessions.service getty@tty1.service
+ConditionPathExists=!/var/lib/far-locale.done
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/bin/locale-gen && /usr/bin/touch /var/lib/far-locale.done'
+
+[Install]
+WantedBy=multi-user.target
